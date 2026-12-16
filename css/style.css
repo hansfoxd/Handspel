@@ -25,8 +25,8 @@ html, body {
 
 #cam, #gl { position: fixed; inset: 0; width: 100%; height: 100%; }
 #cam { object-fit: cover; transform: scaleX(-1); opacity: 0.001; transition: opacity .3s; }
-body[data-backdrop="dim"] #cam.on { opacity: 0.22; }
-body[data-backdrop="bright"] #cam.on { opacity: 0.55; }
+#cam.on { opacity: 0.45; }
+body[data-view="full"] #cam.on { opacity: 0.85; }
 #gl { display: block; touch-action: none; }
 
 /* ---------------------------------------------------------------- HUD */
@@ -112,7 +112,7 @@ body[data-mode="strike"] #pad { display: none; }
 
 h1 { margin: 0; font-size: 2.2rem; font-weight: 800; letter-spacing: -.01em; }
 h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
-.lede { margin: -14px 0 4px; color: var(--dim); }
+.lede { margin: -10px 0 4px; color: var(--dim); }
 
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field > label, summary, .opt > label, dt {
@@ -155,8 +155,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; }
 dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  #menu .sheet { max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; gap: 14px 28px; }
-  #menu h1, #menu .lede, #menu #startBtn, #menu #startHint, #menu .foot { grid-column: 1 / -1; }
+  #setup .sheet { max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+  #setup h2, #setup .lede, #setup #startBtn, #setup #setupBack, #setup .foot { grid-column: 1 / -1; }
   .lede { margin-top: -10px; }
   .big { font-size: 2.6rem; }
   .grid { grid-template-columns: 1fr 1fr 1fr; }
@@ -164,4 +164,102 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
 
 @media (prefers-reduced-motion: reduce) {
   #equation.pop #eqText, #equation.bad { animation: none; }
+}
+
+/* --------------------------------------------------------- camera check */
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+  padding: calc(16px + var(--sat)) calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));
+  pointer-events: none;
+}
+.check-card {
+  pointer-events: auto; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px;
+  background: rgba(0,0,0,.82); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+}
+.check-card p { margin: 0; color: #d5d9e2; }
+.check-card.ok h2 { color: var(--good); }
+.check-card.fail h2 { color: var(--warn); }
+.diag { font-size: .72rem; letter-spacing: .03em; color: var(--dim) !important; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* --------------------------------------------------------------- lessons */
+.lessons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lessons button {
+  width: 100%; min-height: 56px; display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--fg);
+  font: inherit; text-align: left;
+}
+.lessons .n { font-weight: 800; color: var(--dim); font-variant-numeric: tabular-nums; }
+.lessons b { display: block; font-weight: 700; }
+.lessons small { display: block; color: var(--dim); font-size: .82rem; }
+.lessons .state { font-size: .72rem; font-weight: 700; letter-spacing: .1em; color: var(--dim); }
+.lessons .done .state { color: var(--good); }
+.lessons .next { border-color: var(--accent); }
+.lessons .next .n, .lessons .next .state { color: var(--accent); }
+.lessons button:disabled { opacity: .4; }
+
+#coach { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+#coachBar { position: absolute; top: 0; left: 0; right: 0; height: calc(4px + var(--sat)); background: #111; }
+#coachBar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .3s; }
+.coach-top {
+  position: absolute; top: calc(10px + var(--sat)); left: calc(14px + var(--sal)); right: calc(10px + var(--sar));
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+}
+#coachExit { color: #fff; font-size: 1.5rem; line-height: 1; }
+#coachCard {
+  position: absolute; top: calc(62px + var(--sat)); left: 50%; transform: translateX(-50%);
+  width: calc(100% - 28px - var(--sal) - var(--sar)); max-width: 520px;
+  background: rgba(0,0,0,.78); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 12px;
+  text-align: center;
+}
+#coachCard.good { border-color: var(--good); }
+#coachCard.bad { border-color: var(--bad); animation: shake .25s; }
+#coachText { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+#coachBig { font-weight: 800; font-size: clamp(2.2rem, 11vmin, 4.2rem); line-height: 1.15; white-space: nowrap; }
+#coachBig:empty { display: none; }
+#coachAns { color: var(--accent); margin-left: .25em; letter-spacing: .06em; }
+#coachCard.good #coachAns { color: var(--good); }
+#coachHint { margin: 4px 0 0; min-height: 1.3em; font-size: .9rem; color: var(--warn); }
+#coachDots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+#coachDots:empty { display: none; }
+#coachDots .grp { display: grid; grid-template-columns: repeat(2, 12px); gap: 4px; padding: 5px; border-radius: 8px; }
+#coachDots .grp.full { outline: 1px solid var(--dim); }
+#coachDots .grp.loose { grid-template-columns: repeat(3, 12px); }
+#coachDots i { width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+#coachDots i.b { background: var(--accent); }
+
+#shapes {
+  position: absolute; left: 50%; bottom: calc(34px + var(--sab)); transform: translateX(-50%);
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  width: calc(100% - 28px - var(--sal) - var(--sar)); max-width: 460px; pointer-events: auto;
+}
+#shapes button {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px 10px; border-radius: 14px; border: 2px solid var(--line); background: rgba(0,0,0,.72);
+  color: var(--fg); font: inherit; font-weight: 800; font-size: 1.3rem;
+}
+#shapes svg { width: 44px; height: 44px; }
+#shapes .palm { fill: #3a4150; }
+#shapes .fin { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+#shapes button.want { border-color: var(--warn); }
+#shapes button.now { border-color: var(--accent); }
+#shapes button .fill { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+#coachStatus {
+  position: absolute; left: 0; right: 0; bottom: calc(10px + var(--sab)); text-align: center;
+  color: var(--dim); font-size: .72rem; letter-spacing: .06em;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #coachCard { top: calc(10px + var(--sat)); left: calc(14px + var(--sal)); transform: none; width: 52%; padding: 10px 14px; }
+  .coach-top { left: auto; gap: 14px; }
+  #shapes { left: auto; right: calc(14px + var(--sar)); transform: none; width: 40%; bottom: calc(30px + var(--sab)); }
+  #coachStatus { text-align: right; right: calc(14px + var(--sar)); }
+  .overlay { justify-content: flex-start; }
+  .check-card { max-width: 46%; }
+  #home .sheet { max-width: 760px; }
+}
+
+.coach-top #coachStep {
+  padding: 6px 10px; border-radius: 999px; background: rgba(0, 0, 0, .7); white-space: nowrap;
+  color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
 }

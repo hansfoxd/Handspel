@@ -101,10 +101,16 @@ input mode, a tier and (optionally) a song, then tap **Start** and allow the cam
   ring flying towards you). Answering on a beat earns a bonus; so do speed and streaks.
 - The session ends when the song does. Pause with the button in the top-right corner.
 
-## Base 4 option
+## Lessons and base 4
 
-Under **Options → Number system**, **Base 4 (two fingers)** switches every problem and answer to
-base 4 (digits 0–3). Decimal stays the default.
+The home screen opens on an eight-lesson course that introduces two-finger base 4 one step at a
+time: the four hand shapes, counting past 3, adding, carrying, taking away, two-digit sums, times
+tables, then a mixed review. Lessons are untimed and unlock in order. Before each lesson a camera
+check shows the camera view and waits until a hand is tracked; its small status line (version,
+tracking mode, camera size, checks per second) helps when a hand is not found.
+
+**Rhythm practice** is the timed game. Its **Number system** setting switches between base 4
+(digits 0–3) and decimal.
 
 - Finger count: one hand, one digit at a time. Fist is 0, index finger is 1, thumb is 2, both is 3.
   Other fingers are ignored.

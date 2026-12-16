@@ -16,9 +16,10 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<video id="cam" playsinline muted></video>
+<video id="cam" playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
 
+<!-- Rhythm practice HUD -->
 <div id="hud" hidden>
   <div id="timer"><i></i></div>
   <div class="hud-top">
@@ -38,15 +39,66 @@
   <div id="status"></div>
 </div>
 
-<main id="menu" class="panel">
+<!-- Lesson HUD -->
+<div id="coach" hidden>
+  <div id="coachBar"><i></i></div>
+  <div class="coach-top">
+    <span id="coachStep"></span>
+    <button id="coachExit" class="icon-btn" aria-label="Leave lesson">×</button>
+  </div>
+  <div id="coachCard">
+    <p id="coachText" aria-live="polite"></p>
+    <div id="coachBig"><span id="coachShow"></span><span id="coachAns"></span></div>
+    <div id="coachDots"></div>
+    <p id="coachHint"></p>
+  </div>
+  <div id="shapes"></div>
+  <div id="coachStatus"></div>
+</div>
+
+<!-- Camera check -->
+<section id="check" class="overlay" hidden>
+  <div class="check-card">
+    <h2 id="checkTitle"></h2>
+    <p id="checkText"></p>
+    <p id="checkDiag" class="diag"></p>
+    <div class="row">
+      <button id="checkRetry" class="btn" hidden>Try again</button>
+      <button id="checkMode" class="btn" hidden>Switch tracking mode</button>
+      <button id="checkSkip" class="btn">Continue without camera</button>
+      <button id="checkBack" class="btn ghost">Back</button>
+    </div>
+  </div>
+</section>
+
+<main id="home" class="panel">
   <div class="sheet">
     <h1>Beat Digits</h1>
-    <p class="lede">Answer with your hands, on the beat.</p>
+    <p class="lede">Learn to calculate with two fingers, one small step at a time.</p>
+    <button id="continueBtn" class="btn primary"></button>
+    <ol id="lessonList" class="lessons"></ol>
+    <button id="practiceBtn" class="btn">Rhythm practice with music</button>
+    <p class="foot"><span id="offline">Checking offline cache</span><span id="version"></span></p>
+  </div>
+</main>
+
+<section id="setup" class="panel" hidden>
+  <div class="sheet">
+    <h2>Rhythm practice</h2>
+    <p class="lede">Timed problems that arrive on the beat. Best after the lessons.</p>
+
+    <div class="field">
+      <label>Number system</label>
+      <div class="seg" data-setting="base">
+        <button data-v="base4">Two fingers (base 4)</button>
+        <button data-v="decimal">Ten fingers (decimal)</button>
+      </div>
+    </div>
 
     <div class="field">
       <label>Input</label>
       <div class="seg" data-setting="mode">
-        <button data-v="fingers">Finger count</button>
+        <button data-v="fingers">Finger shapes</button>
         <button data-v="strike">Strike</button>
       </div>
       <p class="hint" id="modeHint"></p>
@@ -72,34 +124,16 @@
       <p class="hint" id="songHint">No song chosen. A built-in 100 BPM beat will play.</p>
     </div>
 
-    <details class="field">
-      <summary>Options</summary>
-      <div class="opt" id="holdOpt">
-        <label for="hold">Hold to confirm <output id="holdOut"></output></label>
-        <input id="hold" type="range" min="200" max="900" step="50">
-      </div>
-      <div class="opt">
-        <label>Number system</label>
-        <div class="seg small" data-setting="base">
-          <button data-v="decimal">Decimal</button>
-          <button data-v="base4">Base 4 (two fingers)</button>
-        </div>
-      </div>
-      <div class="opt">
-        <label>Camera backdrop</label>
-        <div class="seg small" data-setting="backdrop">
-          <button data-v="off">Off</button>
-          <button data-v="dim">Dim</button>
-          <button data-v="bright">Bright</button>
-        </div>
-      </div>
-    </details>
+    <div class="field">
+      <label for="hold">Hold to confirm <output id="holdOut"></output></label>
+      <input id="hold" type="range" min="200" max="900" step="50">
+    </div>
 
     <button id="startBtn" class="btn primary">Start</button>
-    <p class="hint center" id="startHint"></p>
-    <p class="foot"><span id="offline">Checking offline cache</span><span id="best"></span></p>
+    <button id="setupBack" class="btn">Back</button>
+    <p class="foot"><span id="best"></span></p>
   </div>
-</main>
+</section>
 
 <section id="pause" class="panel" hidden>
   <div class="sheet narrow">
@@ -122,7 +156,16 @@
       <div><dt>Tempo</dt><dd id="resBpm"></dd></div>
     </dl>
     <button id="againBtn" class="btn primary">Play again</button>
-    <button id="menuBtn" class="btn">Menu</button>
+    <button id="menuBtn" class="btn">Home</button>
+  </div>
+</section>
+
+<section id="done" class="panel" hidden>
+  <div class="sheet narrow">
+    <h2 id="doneTitle"></h2>
+    <p class="lede" id="doneText"></p>
+    <button id="doneNext" class="btn primary"></button>
+    <button id="doneHome" class="btn">Home</button>
   </div>
 </section>
 

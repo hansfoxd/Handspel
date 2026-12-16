@@ -57,11 +57,11 @@ export class HandTracker {
     this.lastVideoTime = -1;
     this.detPerSec = 0; this._detN = 0; this._detT = 0;
     this.smoothing = 0.6;               // 1 = raw landmarks, lower = steadier
+    this.error = ''; this.failures = 0; this.switching = false; this.lastDetect = 0;
   }
 
-  async init() {
-    const fileset = await FilesetResolver.forVisionTasks('./wasm');
-    const make = (delegate) => HandLandmarker.createFromOptions(fileset, {
+  make(delegate) {
+    return HandLandmarker.createFromOptions(this.fileset, {
       baseOptions: { modelAssetPath: './models/hand_landmarker.task', delegate },
       runningMode: 'VIDEO',
       numHands: 2,
@@ -69,13 +69,36 @@ export class HandTracker {
       minHandPresenceConfidence: 0.5,
       minTrackingConfidence: 0.5,
     });
+  }
+
+  async init() {
+    this.fileset = await FilesetResolver.forVisionTasks('./wasm');
     try {
-      this.landmarker = await make('GPU');
+      this.landmarker = await this.make('GPU');
       this.delegate = 'GPU';
     } catch (err) {
-      this.landmarker = await make('CPU');
+      this.landmarker = await this.make('CPU');
       this.delegate = 'CPU';
     }
+  }
+
+  // Swap between the fast GPU path and the slower but more compatible CPU
+  // path. Some phones accept the GPU path and then never find a hand.
+  async setDelegate(delegate) {
+    if (this.switching || !this.fileset) return;
+    this.switching = true;
+    const old = this.landmarker;
+    this.landmarker = null;
+    try {
+      if (old) old.close();
+      this.landmarker = await this.make(delegate);
+      this.delegate = delegate;
+      this.error = ''; this.failures = 0;
+    } catch (err) {
+      this.error = String(err && err.message || err);
+    }
+    for (const s of this.slots) s.active = false;
+    this.switching = false;
   }
 
   async startCamera(video) {
@@ -121,11 +144,23 @@ export class HandTracker {
     this.fresh = false;
     const v = this.video;
     if (!this.landmarker || !v || v.readyState < 2 || !v.videoWidth) return;
-    if (v.currentTime === this.lastVideoTime) return;
+    // Normally one detection per new camera frame. Some browsers do not
+    // advance currentTime for a live camera, so also run at least 10 times a second.
+    const since = nowMs - this.lastDetect;
+    if (since < 30 || (v.currentTime === this.lastVideoTime && since < 100)) return;
     this.lastVideoTime = v.currentTime;
+    this.lastDetect = nowMs;
 
     let res;
-    try { res = this.landmarker.detectForVideo(v, nowMs); } catch (err) { return; }
+    try {
+      res = this.landmarker.detectForVideo(v, nowMs);
+      this.failures = 0;
+    } catch (err) {
+      this.error = String(err && err.message || err);
+      // A GPU path that keeps throwing is replaced by the CPU path.
+      if (++this.failures >= 3 && this.delegate === 'GPU') this.setDelegate('CPU');
+      return;
+    }
     this.fresh = true;
     this._detN++;
     if (nowMs - this._detT > 1000) { this.detPerSec = this._detN; this._detN = 0; this._detT = nowMs; }
