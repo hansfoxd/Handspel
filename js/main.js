@@ -6,7 +6,7 @@ import { HandTracker } from './hands.js';
 import { TIERS, TIER_BLURBS_BASE4, nextProblem, answerOptions } from './problems.js';
 import { LESSONS } from './lessons.js';
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const $ = (id) => document.getElementById(id);
 const el = {
   cam: $('cam'), gl: $('gl'), hud: $('hud'), coach: $('coach'),
@@ -247,10 +247,20 @@ function pollFinger(nowMs, twoFinger, active, holdMs) {
 // ----------------------------------------------------------------- lessons
 const lesson = { idx: 0, steps: [], i: 0, buffer: '', wrongs: 0, guide: false, lockUntil: 0 };
 
-function shapeIcon(d) {
-  const index = d & 1 ? '<line class="fin" x1="26" y1="20" x2="26" y2="6"/>' : '';
-  const thumb = d & 2 ? '<line class="fin" x1="13" y1="28" x2="4" y2="19"/>' : '';
-  return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect class="palm" x="12" y="18" width="18" height="18" rx="5"/>${index}${thumb}</svg>`;
+// A whole right hand as the learner sees it on screen (thumb on the left).
+// Folded fingers are short knuckles; the fingers that count are long and coloured.
+function shapeIcon(d, labels = false) {
+  const index = d & 1, thumb = d & 2;
+  const knuckle = (x, y) => `<line class="fold" x1="${x}" y1="${y + 8}" x2="${x}" y2="${y}"/>`;
+  return `<svg class="hand" viewBox="-10 0 110 124" aria-hidden="true">
+    <rect class="palm" x="40" y="98" width="30" height="26" rx="6"/>
+    <rect class="palm" x="29" y="56" width="52" height="50" rx="13"/>
+    ${index ? '<line class="out" x1="38" y1="62" x2="38" y2="20"/>' : knuckle(38, 52)}
+    ${knuckle(50, 50)}${knuckle(62, 52)}${knuckle(73, 57)}
+    ${thumb ? '<line class="out" x1="33" y1="88" x2="11" y2="60"/>' : '<line class="fold" x1="33" y1="90" x2="48" y2="80"/>'}
+    ${labels && index ? '<text x="38" y="10" text-anchor="middle">index</text>' : ''}
+    ${labels && thumb ? '<text x="-8" y="106">thumb</text>' : ''}
+  </svg>`;
 }
 el.shapes.innerHTML = [0, 1, 2, 3].map((d) => `<button data-d="${d}" aria-label="${d}">${shapeIcon(d)}${d}<span class="fill"></span></button>`).join('');
 el.shapes.addEventListener('click', (e) => {
@@ -323,14 +333,14 @@ function renderStep() {
     $('coachHead').textContent = s.head;
     el.coachText.textContent = s.text[0];
     let more = s.text.slice(1).map((t) => `<p>${esc(t)}</p>`).join('');
-    if (s.hands) more += `<div class="hands">${[...s.hands].map((d) => `<span>${shapeIcon(Number(d))}<b>${d}</b></span>`).join('')}</div>`;
+    if (s.hands) more += `<div class="hands${s.hands.length === 1 ? ' one' : ''}">${[...s.hands].map((d) => `<span>${shapeIcon(Number(d), true)}<b>${d}</b></span>`).join('')}</div>`;
     if (s.rows) more += `<table>${s.rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
     $('coachMore').innerHTML = more;
     el.coachAns.textContent = '';
     $('coachBack').disabled = lesson.i === 0;
     $('coachNext').textContent = lesson.i + 1 >= n ? 'Finish' : lesson.steps[lesson.i + 1].tell ? 'Next' : 'Try it';
     el.coachCard.scrollTop = 0;
-    for (const b of el.shapes.children) b.classList.remove('want', 'now');
+    for (const b of el.shapes.children) { b.classList.remove('want', 'now'); b.lastElementChild.style.transform = 'scaleX(0)'; }
     return;
   }
   $('coachHead').textContent = '';

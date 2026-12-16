@@ -1,6 +1,6 @@
 // Beat Digits service worker: precache everything, then serve cache-first.
 // Bump VERSION whenever any file below changes so phones pick up the update.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `beat-digits-${VERSION}`;
 
 const ASSETS = [

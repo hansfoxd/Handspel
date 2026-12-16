@@ -239,9 +239,7 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
   padding: 8px 4px 10px; border-radius: 14px; border: 2px solid var(--line); background: rgba(0,0,0,.72);
   color: var(--fg); font: inherit; font-weight: 800; font-size: 1.3rem;
 }
-#shapes svg { width: 44px; height: 44px; }
-#shapes .palm { fill: #3a4150; }
-#shapes .fin { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+#shapes svg { width: 100%; max-width: 76px; height: auto; }
 #shapes button.want { border-color: var(--warn); }
 #shapes button.now { border-color: var(--accent); }
 #shapes button .fill { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
@@ -271,24 +269,30 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
 #coachNav { display: none; }
 #coach.tell #coachCard {
   pointer-events: auto; text-align: left; padding: 18px 18px 16px; background: rgba(0,0,0,.88);
-  max-height: calc(100% - 78px - var(--sat) - var(--sab)); overflow-y: auto;
+  max-height: calc(100% - 232px - var(--sat) - var(--sab)); overflow-y: auto;
 }
 #coach.tell #coachText, #coachMore p { margin: 0 0 10px; font-size: 1.08rem; line-height: 1.45; }
 #coach.tell #coachBig, #coach.tell #coachDots { text-align: center; margin: 4px 0 10px; }
 #coach.tell #coachBig { font-size: clamp(1.9rem, 9vmin, 3.2rem); }
-#coach.tell #coachHint, #coach.tell #shapes { display: none; }
+#coach.tell #coachHint { display: none; }
+#coach.tell #shapes { pointer-events: none; }
 #coach.tell #coachNav { display: flex; gap: 10px; margin-top: 8px; }
 #coach.tell #coachNav .btn { flex: 1; margin: 0; }
 #coachNext { flex: 2 !important; }
 #coachMore .hands { display: flex; justify-content: center; gap: 14px; margin: 6px 0 12px; }
 #coachMore .hands span { display: flex; flex-direction: column; align-items: center; font-size: 1.5rem; }
-#coachMore .hands svg { width: 58px; height: 58px; }
-#coachMore .hands .palm { fill: #3a4150; }
-#coachMore .hands .fin { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+#coachMore .hands svg { width: 84px; height: auto; }
+#coachMore .hands.one svg { width: 150px; }
 #coachMore table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 #coachMore td { padding: 7px 4px; border-top: 1px solid var(--line); }
 #coachMore td:last-child { text-align: right; font-weight: 800; color: var(--accent); }
 @media (orientation: landscape) and (max-height: 520px) {
-  #coach.tell #coachCard { width: calc(100% - 28px - var(--sal) - var(--sar)); max-width: 640px; left: 50%; transform: translateX(-50%); max-height: calc(100% - 20px - var(--sat) - var(--sab)); }
-  #coach.tell .coach-top #coachStep { display: none; }
+  #coach.tell #coachCard { max-height: calc(100% - 20px - var(--sat) - var(--sab)); }
 }
+
+/* Whole-hand pictures */
+.hand .palm { fill: #4a5366; }
+.hand line { stroke-linecap: round; stroke-width: 11; }
+.hand .fold { stroke: #6f7b94; }
+.hand .out { stroke: var(--accent); stroke-width: 12; }
+.hand text { fill: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; }
