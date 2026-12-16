@@ -1,0 +1,15 @@
+{
+  "name": "beat-digits",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline PWA: mental arithmetic with hand gestures, in time with your own music.",
+  "type": "module",
+  "scripts": {
+    "setup": "npm install --no-audit --no-fund && node scripts/fetch-assets.mjs",
+    "start": "npx --yes serve -l 5173 ."
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "three": "0.187.0"
+  }
+}
