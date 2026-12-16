@@ -49,6 +49,7 @@ export class HandTracker {
   constructor() {
     this.landmarker = null;
     this.delegate = '';
+    this.facing = 'environment';        // 'environment' = back camera, 'user' = front camera
     this.video = null;
     this.stream = null;
     this.slots = [makeSlot(), makeSlot()];
@@ -108,8 +109,11 @@ export class HandTracker {
     }
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } },
+      video: { facingMode: this.facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } },
     });
+    // Trust what the phone actually opened; only the front camera is mirrored.
+    const got = this.stream.getVideoTracks()[0].getSettings().facingMode;
+    this.mirror = (got || this.facing) === 'user';
     this.video = video;
     video.srcObject = this.stream;
     await video.play();
@@ -175,7 +179,7 @@ export class HandTracker {
     const assign = new Array(found.length).fill(-1);
     // Keep each physical hand in the same slot from frame to frame.
     for (let i = 0; i < found.length && i < 2; i++) {
-      const wx = (1 - found[i][0].x - 0.5) * kx + 0.5, wy = (found[i][0].y - 0.5) * ky + 0.5;
+      const wx = ((this.mirror ? 1 - found[i][0].x : found[i][0].x) - 0.5) * kx + 0.5, wy = (found[i][0].y - 0.5) * ky + 0.5;
       let best = -1, bestD = 0.3;
       for (let s = 0; s < 2; s++) {
         const slot = this.slots[s];
@@ -193,7 +197,7 @@ export class HandTracker {
       const slot = this.slots[assign[i]], lm = found[i];
       const a = slot.active ? this.smoothing : 1;
       for (let j = 0; j < 21; j++) {
-        const x = (1 - lm[j].x - 0.5) * kx + 0.5;   // mirrored
+        const x = ((this.mirror ? 1 - lm[j].x : lm[j].x) - 0.5) * kx + 0.5;
         const y = (lm[j].y - 0.5) * ky + 0.5;
         const z = lm[j].z * kx;
         slot.pts[j * 3] += (x - slot.pts[j * 3]) * a;

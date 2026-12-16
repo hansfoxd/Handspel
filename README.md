@@ -73,7 +73,7 @@ are relative, so it works from a sub-path such as `https://you.github.io/beat-di
 
 ## Playing
 
-Prop the phone up so the front camera sees your hands; portrait and landscape both work. Pick an
+The app uses the back camera by default; **Switch camera** on the camera check screen changes to the front one and the choice is remembered. Prop the phone up so the camera sees your hands; portrait and landscape both work. Pick an
 input mode, a tier and (optionally) a song, then tap **Start** and allow the camera.
 
 **Finger count**

@@ -24,7 +24,8 @@ html, body {
 }
 
 #cam, #gl { position: fixed; inset: 0; width: 100%; height: 100%; }
-#cam { object-fit: cover; transform: scaleX(-1); opacity: 0.001; transition: opacity .3s; }
+#cam.mirror { transform: scaleX(-1); }
+#cam { object-fit: cover; opacity: 0.001; transition: opacity .3s; }
 #cam.on { opacity: 0.45; }
 body[data-view="full"] #cam.on { opacity: 0.85; }
 #gl { display: block; touch-action: none; }

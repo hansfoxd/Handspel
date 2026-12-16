@@ -6,7 +6,7 @@ import { HandTracker } from './hands.js';
 import { TIERS, TIER_BLURBS_BASE4, nextProblem, answerOptions } from './problems.js';
 import { LESSONS } from './lessons.js';
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const $ = (id) => document.getElementById(id);
 const el = {
   cam: $('cam'), gl: $('gl'), hud: $('hud'), coach: $('coach'),
@@ -38,7 +38,7 @@ const LESSON_HOLD_MS = 550;                              // unhurried confirm ti
 // --------------------------------------------------------------- storage
 function load(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
 function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ } }
-const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, base: 'base4' }, load('bd-settings'));
+const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, base: 'base4', camera: 'environment' }, load('bd-settings'));
 const progress = Object.assign({ done: 0 }, load('bd-progress'));       // lessons completed, in order
 const base = () => (settings.base === 'base4' ? 4 : 10);
 const bestKey = () => `${settings.mode}-${settings.tier}${base() === 4 ? '-base4' : ''}`;
@@ -108,7 +108,7 @@ function checkMsg(title, text, cls = '') {
 function cameraErrorText(err) {
   const name = err && err.name;
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'Camera access was refused. Allow the camera for this site in your browser settings, then try again.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No front camera was found on this device.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera was found on this device. Try the other camera.';
   if (name === 'NotReadableError') return 'The camera is in use by another app. Close it and try again.';
   return `The camera could not start: ${(err && err.message) || err}`;
 }
@@ -118,7 +118,7 @@ function ensureCamera() {
   return new Promise((resolve) => {
     Object.assign(check, { waiting: false, resolve, switched: false, done: false, seen: 0 });
     setState('check');
-    el.checkRetry.hidden = true; el.checkMode.hidden = true;
+    el.checkRetry.hidden = true; el.checkMode.hidden = true; $('checkCam').hidden = true;
     el.checkDiag.textContent = '';
     runCheck();
   });
@@ -136,18 +136,22 @@ async function runCheck() {
   }
   checkMsg('Starting the camera', 'Allow camera access if your phone asks.');
   try {
+    tracker.facing = settings.camera;
     await tracker.startCamera(el.cam);
+    el.cam.classList.toggle('mirror', tracker.mirror);
   } catch (err) {
     if (app.state !== 'check') return;
-    el.checkRetry.hidden = false;
+    el.checkRetry.hidden = false; $('checkCam').hidden = false;
     checkMsg('No camera', cameraErrorText(err), 'fail');
     return;
   }
   if (app.state !== 'check') { releaseCamera(); return; }
   el.cam.classList.add('on');
   keepAwake(true);
-  checkMsg('Hold up one hand', 'Palm towards the camera, whole hand in view, about an arm\'s length away.');
-  el.checkMode.hidden = false;
+  checkMsg('Hold up one hand', tracker.mirror
+    ? 'Front camera: palm towards the screen, whole hand in view, about an arm\'s length away.'
+    : 'Back camera: hold your hand behind the phone, whole hand in view. Use Switch camera for the front one.');
+  el.checkMode.hidden = false; $('checkCam').hidden = false;
   Object.assign(check, { waiting: true, t0: performance.now(), seen: 0 });
 }
 
@@ -183,13 +187,20 @@ function updateCheck(now, dt) {
   if (now - check.diagT > 400) {
     check.diagT = now;
     const v = el.cam;
-    el.checkDiag.textContent = `${VERSION} · ${tracker.switching ? 'switching' : tracker.delegate} · camera ${v.videoWidth}×${v.videoHeight} · ${tracker.detPerSec} checks/s · hands ${hands}${tracker.error ? ` · ${tracker.error.slice(0, 80)}` : ''}`;
+    el.checkDiag.textContent = `${VERSION} · ${tracker.switching ? 'switching' : tracker.delegate} · ${tracker.mirror ? 'front' : 'back'} camera ${v.videoWidth}×${v.videoHeight} · ${tracker.detPerSec} checks/s · hands ${hands}${tracker.error ? ` · ${tracker.error.slice(0, 80)}` : ''}`;
   }
 }
 
 $('checkSkip').addEventListener('click', () => finishCheck(false));
 $('checkBack').addEventListener('click', () => finishCheck(null));
 el.checkRetry.addEventListener('click', runCheck);
+$('checkCam').addEventListener('click', () => {
+  settings.camera = settings.camera === 'user' ? 'environment' : 'user';
+  save('bd-settings', settings);
+  check.waiting = false;
+  releaseCamera();
+  runCheck();
+});
 el.checkMode.addEventListener('click', async () => {
   check.switched = true; check.t0 = performance.now();
   await tracker.setDelegate(tracker.delegate === 'GPU' ? 'CPU' : 'GPU');
