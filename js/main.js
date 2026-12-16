@@ -6,7 +6,7 @@ import { HandTracker } from './hands.js';
 import { TIERS, TIER_BLURBS_BASE4, nextProblem, answerOptions } from './problems.js';
 import { LESSONS } from './lessons.js';
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const $ = (id) => document.getElementById(id);
 const el = {
   cam: $('cam'), gl: $('gl'), hud: $('hud'), coach: $('coach'),
@@ -299,15 +299,47 @@ function renderDots(spec) {
   el.coachDots.innerHTML = html;
 }
 
+const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
 function renderStep() {
   const s = lesson.steps[lesson.i], n = lesson.steps.length;
-  el.coachStep.textContent = `Lesson ${lesson.idx + 1} · step ${lesson.i + 1} of ${n}`;
+  el.coachStep.textContent = `Lesson ${lesson.idx + 1} · ${lesson.i + 1} of ${n}`;
   el.coachBar.style.transform = `scaleX(${lesson.i / n})`;
-  el.coachText.textContent = s.say;
+  el.coach.classList.toggle('tell', !!s.tell);
   el.coachShow.textContent = s.show || '';
   renderDots(s.dots);
+  if (s.tell) {
+    $('coachHead').textContent = s.head;
+    el.coachText.textContent = s.text[0];
+    let more = s.text.slice(1).map((t) => `<p>${esc(t)}</p>`).join('');
+    if (s.hands) more += `<div class="hands">${[...s.hands].map((d) => `<span>${shapeIcon(Number(d))}<b>${d}</b></span>`).join('')}</div>`;
+    if (s.rows) more += `<table>${s.rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
+    $('coachMore').innerHTML = more;
+    el.coachAns.textContent = '';
+    $('coachBack').disabled = lesson.i === 0;
+    $('coachNext').textContent = lesson.i + 1 >= n ? 'Finish' : lesson.steps[lesson.i + 1].tell ? 'Next' : 'Try it';
+    el.coachCard.scrollTop = 0;
+    for (const b of el.shapes.children) b.classList.remove('want', 'now');
+    return;
+  }
+  $('coachHead').textContent = '';
+  $('coachMore').innerHTML = '';
+  el.coachText.textContent = s.say;
   renderLessonAnswer();
 }
+
+function lessonNext() {
+  if (app.state !== 'lesson' || !lesson.steps[lesson.i].tell) return;
+  tone(520, 0.05, 0.06);
+  if (++lesson.i >= lesson.steps.length) lessonComplete(); else beginStep();
+}
+function lessonBack() {
+  if (app.state !== 'lesson' || lesson.i === 0) return;
+  lesson.i--;
+  beginStep();
+}
+$('coachNext').addEventListener('click', lessonNext);
+$('coachBack').addEventListener('click', lessonBack);
 
 function renderLessonAnswer() {
   const s = lesson.steps[lesson.i];
@@ -320,6 +352,7 @@ function renderLessonAnswer() {
 function lessonDigit(d) {
   if (app.state !== 'lesson' || performance.now() < lesson.lockUntil) return;
   const s = lesson.steps[lesson.i];
+  if (s.tell) return;
   lesson.buffer += String(d);
   renderLessonAnswer();
   if (lesson.buffer.length < s.expect.length) { tone(520, 0.06, 0.08); return; }
@@ -347,6 +380,7 @@ function lessonDigit(d) {
 }
 
 function updateLesson(nowMs) {
+  if (lesson.steps[lesson.i].tell) { el.coachStatus.textContent = ''; return; }
   const r = pollFinger(nowMs, true, nowMs >= lesson.lockUntil, LESSON_HOLD_MS);
   for (const b of el.shapes.children) {
     const on = r.count !== null && Number(b.dataset.d) === r.count;
@@ -710,7 +744,12 @@ el.gl.addEventListener('pointerdown', (e) => {
 
 // Keyboard fallback for desktop: type the answer.
 window.addEventListener('keydown', (e) => {
-  if (app.state === 'lesson') { if (/^[0-3]$/.test(e.key)) lessonDigit(Number(e.key)); return; }
+  if (app.state === 'lesson') {
+    if (/^[0-3]$/.test(e.key)) lessonDigit(Number(e.key));
+    else if (e.key === 'Enter' || e.key === 'ArrowRight') lessonNext();
+    else if (e.key === 'ArrowLeft') lessonBack();
+    return;
+  }
   if (e.key === 'Escape' || e.key === 'p') { if (app.state === 'playing') pause(); else resume(); return; }
   if (app.state !== 'playing' || !game.cur) return;
   if (e.key === 'Backspace') { game.buffer = ''; renderAnswer(); return; }

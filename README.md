@@ -105,7 +105,7 @@ input mode, a tier and (optionally) a song, then tap **Start** and allow the cam
 
 The home screen opens on an eight-lesson course that introduces two-finger base 4 one step at a
 time: the four hand shapes, counting past 3, adding, carrying, taking away, two-digit sums, times
-tables, then a mixed review. Lessons are untimed and unlock in order. Before each lesson a camera
+tables, then a mixed review. Every lesson starts with explaining pages (read, then tap Next) before each new thing to try. Lessons are untimed and unlock in order. Before each lesson a camera
 check shows the camera view and waits until a hand is tracked; its small status line (version,
 tracking mode, camera size, checks per second) helps when a hand is not found.
 
