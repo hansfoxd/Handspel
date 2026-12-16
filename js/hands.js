@@ -108,6 +108,13 @@ export class HandTracker {
     return any ? n : null;
   }
 
+  // Base 4 digit from one hand: index finger is 1, thumb is 2 (other fingers
+  // are ignored). Null when no hand is visible.
+  get twoFinger() {
+    for (const s of this.slots) if (s.active) return (s.ext[1] ? 1 : 0) + (s.ext[0] ? 2 : 0);
+    return null;
+  }
+
   // Runs detection only when the camera has delivered a new frame, so the
   // tracker never does more work than the camera's own frame rate.
   update(nowMs) {

@@ -152,16 +152,17 @@ export class Scene {
     });
   }
 
-  showNodes(values) {
+  showNodes(values, fmt = String) {
     this.nodes.forEach((n, i) => {
       if (i >= values.length) { n.state = 'off'; n.group.visible = false; return; }
       n.value = values[i]; n.state = 'in'; n.t = 0; n.hover = 0;
       const ctx = n.canvas.getContext('2d');
       ctx.clearRect(0, 0, 256, 128);
-      ctx.font = `700 ${String(values[i]).length > 2 ? 84 : 100}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const text = fmt(values[i]);
+      ctx.font = `700 ${text.length > 2 ? 84 : 100}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fff';
-      ctx.fillText(String(values[i]), 128, 70);
+      ctx.fillText(text, 128, 70);
       n.tex.needsUpdate = true;
       n.wire.material.color.set(0xffffff);
       n.label.visible = true;
@@ -240,7 +241,7 @@ export class Scene {
       _q.identity();
       for (let j = 0; j < 21; j++) {
         const f = TIPS.indexOf(j);
-        const lit = f >= 0 && slot.ext[f];           // fingertips that currently count
+        const lit = f >= 0 && slot.ext[f] && (!this.twoFinger || f < 2);           // fingertips that currently count
         const r = lit ? jr * 1.6 : jr;
         _m.compose(_p.set(w[j * 3], w[j * 3 + 1], w[j * 3 + 2]), _q, _s.set(r, r, r));
         this.joints.setMatrixAt(ji + j, _m);

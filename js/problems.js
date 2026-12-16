@@ -67,14 +67,73 @@ function tier3() {
   }
 }
 
+// ------------------------------------------------------------------ base 4
+// Same shape as the decimal tiers, but every number is written in base 4
+// (digits 0-3) so it can be answered with two fingers.
+const q = (n) => n.toString(4);
+export const TIER_BLURBS_BASE4 = {
+  1: 'Base 4: single-digit + and −',
+  2: 'Base 4: two-digit + and −, times 2 and 3',
+  3: 'Base 4: mixed and two-step',
+};
+
+function b4tier1() {
+  if (Math.random() < 0.5) {
+    const a = ri(0, 3), b = ri(0, 3);
+    return { text: `${q(a)} + ${q(b)}`, answer: a + b, near: [1, 2] };
+  }
+  const a = ri(1, 6), b = ri(0, Math.min(3, a));
+  return { text: `${q(a)} − ${q(b)}`, answer: a - b, near: [1, 2] };
+}
+
+function b4tier2() {
+  const r = Math.random();
+  if (r < 0.4) {
+    const a = ri(4, 15), b = ri(1, 15);
+    return { text: `${q(a)} + ${q(b)}`, answer: a + b, near: [1, 2, 4] };
+  }
+  if (r < 0.75) {
+    const a = ri(5, 31), b = ri(1, Math.min(15, a - 1));
+    return { text: `${q(a)} − ${q(b)}`, answer: a - b, near: [1, 2, 4] };
+  }
+  const a = ri(2, 3), b = ri(2, 7);
+  const [x, y] = Math.random() < 0.5 ? [a, b] : [b, a];
+  return { text: `${q(x)} × ${q(y)}`, answer: a * b, near: [a, 1, 4] };
+}
+
+function b4tier3() {
+  switch (pick(['mulsub', 'summul', 'addsub', 'big'])) {
+    case 'mulsub': {
+      const a = ri(2, 3), b = ri(2, 7), c = ri(1, Math.min(7, a * b));
+      return { text: `(${q(a)} × ${q(b)}) − ${q(c)}`, answer: a * b - c, near: [1, 2, 4, a] };
+    }
+    case 'summul': {
+      const a = ri(1, 3), b = ri(1, 3), c = ri(2, 3);
+      return { text: `(${q(a)} + ${q(b)}) × ${q(c)}`, answer: (a + b) * c, near: [c, 1, 4] };
+    }
+    case 'addsub': {
+      const a = ri(4, 31), b = ri(4, 31), c = ri(1, Math.min(15, a + b));
+      return { text: `${q(a)} + ${q(b)} − ${q(c)}`, answer: a + b - c, near: [1, 2, 4] };
+    }
+    default: {
+      const a = ri(2, 3), b = ri(4, 15);
+      return { text: `${q(b)} × ${q(a)}`, answer: a * b, near: [a, 4, 1] };
+    }
+  }
+}
+
 const GEN = { 1: tier1, 2: tier2, 3: tier3 };
+const GEN4 = { 1: b4tier1, 2: b4tier2, 3: b4tier3 };
 let lastText = '';
 
-export function nextProblem(tier) {
+// `answer` is always a plain number; `label` is how it is written in `base`.
+export function nextProblem(tier, base = 10) {
   let p;
-  do { p = GEN[tier](); } while (p.text === lastText);
+  do { p = (base === 4 ? GEN4 : GEN)[tier](); } while (p.text === lastText);
   lastText = p.text;
-  p.digits = String(p.answer).length;
+  p.base = base;
+  p.label = p.answer.toString(base);
+  p.digits = p.label.length;
   return p;
 }
 

@@ -101,6 +101,17 @@ input mode, a tier and (optionally) a song, then tap **Start** and allow the cam
   ring flying towards you). Answering on a beat earns a bonus; so do speed and streaks.
 - The session ends when the song does. Pause with the button in the top-right corner.
 
+## Base 4 option
+
+Under **Options → Number system**, **Base 4 (two fingers)** switches every problem and answer to
+base 4 (digits 0–3). Decimal stays the default.
+
+- Finger count: one hand, one digit at a time. Fist is 0, index finger is 1, thumb is 2, both is 3.
+  Other fingers are ignored.
+- Strike: the answer nodes are labelled in base 4.
+- Tiers follow the same shape: single-digit sums, then two-digit sums and times 2 and 3, then mixed
+  and two-step problems. Answer windows are a little longer, and best scores are kept separately.
+
 ## Tiers
 
 | Tier | Problems | Time per problem |

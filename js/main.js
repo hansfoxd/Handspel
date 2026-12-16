@@ -3,7 +3,7 @@
 import { Scene } from './scene.js';
 import { AudioEngine } from './audio.js';
 import { HandTracker } from './hands.js';
-import { TIERS, nextProblem, answerOptions } from './problems.js';
+import { TIERS, TIER_BLURBS_BASE4, nextProblem, answerOptions } from './problems.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -21,13 +21,18 @@ const MODE_HINTS = {
   fingers: 'Hold up the answer with one or two hands. Past Tier 1, enter one digit at a time; a fist is 0.',
   strike: 'Touch, punch or pinch the floating answer.',
 };
+const BASE4_FINGERS_HINT = 'Base 4, one hand, one digit at a time: fist is 0, index finger is 1, thumb is 2, both is 3.';
+const MIN_WINDOW_BASE4_S = { 1: 3.0, 2: 5.0, 3: 6.0 };  // base 4 answers take more gestures
 const MIN_WINDOW_S = { 1: 2.0, 2: 4.0, 3: 4.5 };   // never less thinking time than this, whatever the tempo
 const DWELL_MS = 80;                                // touch must rest this long on a node to count
 
 // --------------------------------------------------------------- settings
-const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, backdrop: 'dim' }, load('bd-settings'));
+const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, backdrop: 'dim', base: 'decimal' }, load('bd-settings'));
+const base = () => (settings.base === 'base4' ? 4 : 10);
 function load(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
 function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ } }
+
+const bestKey = () => `${settings.mode}-${settings.tier}${base() === 4 ? '-base4' : ''}`;
 
 function applySettings() {
   document.body.dataset.mode = settings.mode;
@@ -35,12 +40,14 @@ function applySettings() {
   for (const seg of document.querySelectorAll('.seg')) {
     for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.v === String(settings[seg.dataset.setting])));
   }
-  el.modeHint.textContent = MODE_HINTS[settings.mode];
-  el.tierHint.textContent = TIERS[settings.tier].blurb;
+  const b4 = base() === 4;
+  el.modeHint.textContent = b4 && settings.mode === 'fingers' ? BASE4_FINGERS_HINT : MODE_HINTS[settings.mode];
+  el.tierHint.textContent = b4 ? TIER_BLURBS_BASE4[settings.tier] : TIERS[settings.tier].blurb;
+  scene.twoFinger = b4 && settings.mode === 'fingers';
   el.hold.value = settings.hold;
   el.holdOut.textContent = `${settings.hold} ms`;
   el.holdOpt.hidden = settings.mode !== 'fingers';
-  const best = load('bd-best')[`${settings.mode}-${settings.tier}`];
+  const best = load('bd-best')[bestKey()];
   el.best.textContent = best ? `Best ${best.toLocaleString()}` : '';
   save('bd-settings', settings);
 }
@@ -176,7 +183,7 @@ function finish() {
   const attempts = game.correct + game.wrong + game.missed;
   const avg = game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : 0;
   const bpms = game.bpms.slice().sort((a, b) => a - b);
-  $('resTitle').textContent = `${settings.mode === 'fingers' ? 'Finger count' : 'Strike'} · ${TIERS[settings.tier].name}`;
+  $('resTitle').textContent = `${settings.mode === 'fingers' ? 'Finger count' : 'Strike'} · ${TIERS[settings.tier].name}${base() === 4 ? ' · Base 4' : ''}`;
   $('resScore').textContent = game.score.toLocaleString();
   $('resAcc').textContent = attempts ? `${Math.round(100 * game.correct / attempts)}%` : '–';
   $('resTime').textContent = avg ? `${avg.toFixed(2)} s` : '–';
@@ -184,7 +191,7 @@ function finish() {
   $('resCombo').textContent = String(game.bestCombo);
   $('resBeat').textContent = game.correct ? `${Math.round(100 * game.onBeat / game.correct)}%` : '–';
   $('resBpm').textContent = bpms.length ? `${Math.round(bpms[bpms.length >> 1])} BPM` : '–';
-  const best = load('bd-best'), key = `${settings.mode}-${settings.tier}`;
+  const best = load('bd-best'), key = bestKey();
   if (game.score > (best[key] || 0)) { best[key] = game.score; save('bd-best', best); }
   applySettings();
   show('results');
@@ -204,18 +211,18 @@ function renderAnswer() {
 }
 
 function spawn(now) {
-  const p = nextProblem(settings.tier);
+  const p = nextProblem(settings.tier, base());
   const period = audio.period;
   let beats = TIERS[settings.tier].windowBeats;
-  while (beats * period < MIN_WINDOW_S[settings.tier]) beats += 2;
-  game.cur = Object.assign(p, { t0: now, deadline: now + beats * period, direct: settings.tier === 1 });
+  while (beats * period < (base() === 4 ? MIN_WINDOW_BASE4_S : MIN_WINDOW_S)[settings.tier]) beats += 2;
+  game.cur = Object.assign(p, { t0: now, deadline: now + beats * period, direct: settings.tier === 1 && p.base === 10 });
   game.buffer = '';
   finger.since = performance.now();
   el.equation.className = p.text.length > 9 ? 'long pop' : 'pop';
   el.eqText.textContent = p.text;
   renderAnswer();
   if (settings.mode === 'strike') {
-    scene.showNodes(answerOptions(p));
+    scene.showNodes(answerOptions(p), (v) => v.toString(p.base));
     // A hand already resting where a node appears must leave and come back.
     for (let h = 0; h < 2; h++) {
       const c = cursors[h];
@@ -239,7 +246,7 @@ function submit(value, nodeIndex = -1) {
     game.times.push(now - c.t0);
     el.score.textContent = game.score.toLocaleString();
     el.combo.textContent = game.combo > 1 ? `×${game.combo}` : '';
-    el.eqAns.textContent = `= ${c.answer}`;
+    el.eqAns.textContent = `= ${c.label}`;
     el.equation.classList.remove('pop'); el.equation.classList.add('good');
     flash(onBeat ? `+${pts} · ON BEAT` : `+${pts}`, 'good');
     if (nodeIndex >= 0) { scene.hitNode(nodeIndex, true); scene.clearNodes(); }
@@ -263,7 +270,7 @@ function miss(now) {
   const c = game.cur;
   game.missed++; game.combo = 0;
   el.combo.textContent = '';
-  el.eqAns.textContent = `= ${c.answer}`;
+  el.eqAns.textContent = `= ${c.label}`;
   el.equation.className = el.equation.className.replace('pop', '') + ' reveal';
   flash('TOO SLOW', 'warn');
   scene.clearNodes(c.answer);
@@ -276,15 +283,15 @@ function enterCount(n) {
   const c = game.cur;
   if (!c) return;
   if (c.direct) { submit(n); return; }
-  if (n > 9) { flash('ONE DIGIT AT A TIME', 'warn'); return; }
+  if (n >= c.base) { flash('ONE DIGIT AT A TIME', 'warn'); return; }
   game.buffer += String(n);
   renderAnswer();
-  if (game.buffer.length >= c.digits) submit(Number(game.buffer));
+  if (game.buffer.length >= c.digits) submit(parseInt(game.buffer, c.base));
 }
 
 function updateFingers(nowMs) {
   if (tracker.fresh) {
-    const t = tracker.total;
+    const t = base() === 4 ? tracker.twoFinger : tracker.total;
     finger.hist.push(t === null ? -1 : t);
     if (finger.hist.length > 3) finger.hist.shift();
     // Majority of the last three detections, so one bad frame cannot reset a hold.
@@ -385,7 +392,7 @@ function frame(ts) {
       statusT = ts;
       const hands = tracker.slots.filter((s) => s.active).length;
       const song = audio.hasFile ? ` · ${Math.round(audio.progress * 100)}%` : '';
-      el.status.textContent = `${a.bpm ? `${Math.round(a.bpm)} BPM` : 'FINDING BEAT'} · ${game.camOk ? `${hands} HAND${hands === 1 ? '' : 'S'}` : 'NO CAMERA'}${song}`;
+      el.status.textContent = `${base() === 4 ? 'BASE 4 · ' : ''}${a.bpm ? `${Math.round(a.bpm)} BPM` : 'FINDING BEAT'} · ${game.camOk ? `${hands} HAND${hands === 1 ? '' : 'S'}` : 'NO CAMERA'}${song}`;
     }
     // Sustained low frame rate: render at a lower resolution.
     fpsN++;
@@ -425,9 +432,9 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'p') { if (game.state === 'playing') pause(); else resume(); return; }
   if (game.state !== 'playing' || !game.cur) return;
   if (e.key === 'Backspace') { game.buffer = ''; renderAnswer(); return; }
-  if (!/^[0-9]$/.test(e.key)) return;
+  if (!/^[0-9]$/.test(e.key) || Number(e.key) >= game.cur.base) return;
   game.buffer += e.key;
-  if (game.buffer.length >= game.cur.digits) submit(Number(game.buffer));
+  if (game.buffer.length >= game.cur.digits) submit(parseInt(game.buffer, game.cur.base));
   else renderAnswer();
 });
 
