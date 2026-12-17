@@ -101,22 +101,24 @@ input mode, a tier and (optionally) a song, then tap **Start** and allow the cam
   ring flying towards you). Answering on a beat earns a bonus; so do speed and streaks.
 - The session ends when the song does. Pause with the button in the top-right corner.
 
-## Lessons and base 4
+## Lessons: calculating on your hands
 
-The home screen opens on an eight-lesson course that introduces two-finger base 4 one step at a
-time: the four hand shapes, counting past 3, adding, carrying, taking away, two-digit sums, times
-tables, then a mixed review. Every lesson starts with explaining pages (read, then tap Next) before each new thing to try. Lessons are untimed and unlock in order. Before each lesson a camera
-check shows the camera view and waits until a hand is tracked; its small status line (version,
-tracking mode, camera size, checks per second) helps when a hand is not found.
+The home screen opens on an eight-lesson course in ordinary numbers. The whole method is four rules:
+a finger is worth 1, the thumb is worth 5, the left hand is worth ten times the right, and when there
+is no room you swap for the next bigger thing (four fingers and one more for the thumb, ten ones for
+one finger on the left hand). The hands hold the running number, so sums are done by moving fingers.
 
-**Rhythm practice** is the timed game. Its **Number system** setting switches between base 4
-(digits 0–3) and decimal.
+- Lessons 1 to 5 use one hand (0 to 9: counting, adding, swapping, taking away), so the other hand
+  can hold the phone. Lessons 6 to 8 use both hands (up to 99); stand the phone up and use
+  **Flip camera** so the screen-side camera watches you.
+- Every lesson starts with explaining pages (read, then tap Next) and draws the hands for each step.
+- A step passes when your hands show the answer and hold still. Other numbers are never marked
+  wrong. The strip at the bottom shows what the camera reads.
+- The camera check before each lesson shows the camera view and waits until a hand is tracked; its
+  status line (version, tracking mode, camera, checks per second) helps when a hand is not found.
 
-- Finger count: one hand, one digit at a time. Fist is 0, index finger is 1, thumb is 2, both is 3.
-  Other fingers are ignored.
-- Strike: the answer nodes are labelled in base 4.
-- Tiers follow the same shape: single-digit sums, then two-digit sums and times 2 and 3, then mixed
-  and two-step problems. Answer windows are a little longer, and best scores are kept separately.
+**Rhythm practice** is the timed game. With **Hand numbers** you show the whole answer (0 to 99) on
+your hands. **Two fingers (base 4)** is still there as an alternative number system.
 
 ## Tiers
 

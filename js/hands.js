@@ -142,6 +142,18 @@ export class HandTracker {
     return null;
   }
 
+  // Ordinary number from both hands: a finger is 1, the thumb is 5, and the
+  // hand on the left side of the picture counts tens. With `onesOnly`, a single
+  // hand is read as ones wherever it is. Null when no hand is visible.
+  handNumber(onesOnly = false) {
+    const seen = this.slots.filter((s) => s.active);
+    if (!seen.length) return null;
+    const val = (s) => (s.ext[1] ? 1 : 0) + (s.ext[2] ? 1 : 0) + (s.ext[3] ? 1 : 0) + (s.ext[4] ? 1 : 0) + (s.ext[0] ? 5 : 0);
+    if (seen.length === 1) return onesOnly || seen[0].pts[0] >= 0.5 ? val(seen[0]) : val(seen[0]) * 10;
+    seen.sort((a, b) => a.pts[0] - b.pts[0]);
+    return onesOnly ? val(seen[1]) : val(seen[0]) * 10 + val(seen[1]);
+  }
+
   // Runs detection only when the camera has delivered a new frame, so the
   // tracker never does more work than the camera's own frame rate.
   update(nowMs) {

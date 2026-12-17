@@ -6,7 +6,7 @@ import { HandTracker } from './hands.js';
 import { TIERS, TIER_BLURBS_BASE4, nextProblem, answerOptions } from './problems.js';
 import { LESSONS } from './lessons.js';
 
-const VERSION = 'v6';
+const VERSION = 'v8';
 const $ = (id) => document.getElementById(id);
 const el = {
   cam: $('cam'), gl: $('gl'), hud: $('hud'), coach: $('coach'),
@@ -19,27 +19,28 @@ const el = {
   check: $('check'), checkCard: $('check').firstElementChild, checkTitle: $('checkTitle'), checkText: $('checkText'),
   checkDiag: $('checkDiag'), checkRetry: $('checkRetry'), checkMode: $('checkMode'),
   coachBar: $('coachBar').firstElementChild, coachStep: $('coachStep'), coachCard: $('coachCard'), coachText: $('coachText'),
-  coachShow: $('coachShow'), coachAns: $('coachAns'), coachDots: $('coachDots'), coachHint: $('coachHint'),
-  shapes: $('shapes'), coachStatus: $('coachStatus'),
+  coachShow: $('coachShow'), coachAns: $('coachAns'), coachFig: $('coachFig'), coachHint: $('coachHint'),
+  live: $('live'), coachStatus: $('coachStatus'),
   lessonList: $('lessonList'), continueBtn: $('continueBtn'),
 };
 const PANELS = ['home', 'setup', 'pause', 'results', 'done'];
 
 const MODE_HINTS = {
-  fingers: 'Hold up the answer with one or two hands. Past Tier 1, enter one digit at a time; a fist is 0.',
+  fingers: 'Show the answer on your hands and hold still: finger 1, thumb 5, left hand tens.',
   strike: 'Touch, punch or pinch the floating answer.',
 };
 const BASE4_FINGERS_HINT = 'One hand, one digit at a time: fist is 0, index finger is 1, thumb is 2, both is 3.';
 const MIN_WINDOW_BASE4_S = { 1: 3.0, 2: 5.0, 3: 6.0 };  // base 4 answers take more gestures
 const MIN_WINDOW_S = { 1: 2.0, 2: 4.0, 3: 4.5 };        // never less thinking time than this, whatever the tempo
 const DWELL_MS = 80;                                     // touch must rest this long on a node to count
-const LESSON_HOLD_MS = 550;                              // unhurried confirm time while learning
+const LESSON_HOLD_MS = 700;                              // unhurried confirm time while learning
 
 // --------------------------------------------------------------- storage
 function load(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
 function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ } }
-const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, base: 'base4', camera: 'environment' }, load('bd-settings'));
-const progress = Object.assign({ done: 0 }, load('bd-progress'));       // lessons completed, in order
+const settings = Object.assign({ mode: 'fingers', tier: 1, hold: 450, base: 'decimal', camera: 'environment' }, load('bd-settings'));
+if (!settings.hands) { settings.hands = true; settings.base = 'decimal'; }   // the course moved to ordinary numbers
+const progress = Object.assign({ done: 0 }, load('bd-progress2'));       // lessons completed, in order
 const base = () => (settings.base === 'base4' ? 4 : 10);
 const bestKey = () => `${settings.mode}-${settings.tier}${base() === 4 ? '-base4' : ''}`;
 
@@ -213,7 +214,7 @@ const finger = { cand: null, since: 0, last: null, released: true, hist: [], sho
 // hold-to-confirm timer. Returns { count, progress, hit }.
 function pollFinger(nowMs, twoFinger, active, holdMs) {
   if (tracker.fresh) {
-    const t = twoFinger ? tracker.twoFinger : tracker.total;
+    const t = twoFinger ? tracker.twoFinger : tracker.handNumber();
     finger.hist.push(t === null ? -1 : t);
     if (finger.hist.length > 3) finger.hist.shift();
     // Majority of the last three detections, so one bad frame cannot reset a hold.
@@ -245,32 +246,65 @@ function pollFinger(nowMs, twoFinger, active, holdMs) {
 }
 
 // ----------------------------------------------------------------- lessons
-const lesson = { idx: 0, steps: [], i: 0, buffer: '', wrongs: 0, guide: false, lockUntil: 0 };
+const lesson = { idx: 0, two: false, steps: [], i: 0, guide: false, lockUntil: 0, t0: 0, manual: 0, shown: null, since: 0, moved: false, nagged: -1, liveKey: '' };
+const LESSON_WRONG_MS = 3000;         // a wrong number held this long gets a gentle hint
+const LESSON_GUIDE_MS = 14000;        // after this long on one step the answer picture appears
 
-// A whole right hand as the learner sees it on screen (thumb on the left).
-// Folded fingers are short knuckles; the fingers that count are long and coloured.
-function shapeIcon(d, labels = false) {
-  const index = d & 1, thumb = d & 2;
-  const knuckle = (x, y) => `<line class="fold" x1="${x}" y1="${y + 8}" x2="${x}" y2="${y}"/>`;
-  return `<svg class="hand" viewBox="-10 0 110 124" aria-hidden="true">
-    <rect class="palm" x="40" y="98" width="30" height="26" rx="6"/>
-    <rect class="palm" x="29" y="56" width="52" height="50" rx="13"/>
-    ${index ? '<line class="out" x1="38" y1="62" x2="38" y2="20"/>' : knuckle(38, 52)}
-    ${knuckle(50, 50)}${knuckle(62, 52)}${knuckle(73, 57)}
-    ${thumb ? '<line class="out" x1="33" y1="88" x2="11" y2="60"/>' : '<line class="fold" x1="33" y1="90" x2="48" y2="80"/>'}
-    ${labels && index ? '<text x="38" y="10" text-anchor="middle">index</text>' : ''}
-    ${labels && thumb ? '<text x="-8" y="106">thumb</text>' : ''}
-  </svg>`;
+// One whole hand showing 0 to 9, drawn as the back of a real hand the way you
+// see your own: raised fingers are worth 1 each, the thumb 5. Raised fingers
+// get a bright outline. `left` draws the left hand (thumb on the right).
+// `labels` writes each raised finger's worth above it; `scale` is 10 for the tens hand.
+function handSvg(v, left = false, labels = false, scale = 1) {
+  const k = v % 5, thumb = v >= 5;
+  const X = (x) => (left ? 120 - x : x);
+  // centre x, width, knuckle y, raised length
+  const F = [[41, 15, 82, 50], [57, 15, 78, 56], [72, 14, 81, 50], [86, 12, 88, 38]];
+  let shapes = '', text = '';
+  // Folded fingers first so raised ones overlap them.
+  F.forEach(([x, w, y], n) => {
+    if (n < k) return;
+    shapes += `<rect class="skin fold" x="${x - w / 2}" y="${y - 15}" width="${w}" height="26" rx="${w / 2}"/><path class="crease" d="M${x - w / 2 + 3} ${y - 4}h${w - 6}"/>`;
+  });
+  shapes += thumb ? '' : '<g transform="rotate(-18 36 112)"><rect class="skin fold" x="24" y="86" width="16" height="30" rx="8"/></g>';
+  // Back of the hand and wrist.
+  shapes += '<path class="skin" d="M33 84 Q32 76 42 76 L86 78 Q94 80 94 90 L92 122 Q90 136 82 140 L82 156 L44 156 L44 140 Q32 132 32 116 Z"/>';
+  shapes += '<path class="crease" d="M41 84q0 5 0 0M57 81q0 5 0 0M72 83q0 5 0 0M86 90q0 5 0 0"/>';
+  F.forEach(([x, w, y, len], n) => {
+    if (n >= k) return;
+    const top = y - len;
+    shapes += `<rect class="skin up" x="${x - w / 2}" y="${top}" width="${w}" height="${len + 8}" rx="${w / 2}"/>`
+      + `<rect class="nail" x="${x - w / 2 + 3}" y="${top + 3}" width="${w - 6}" height="10" rx="${(w - 6) / 2}"/>`
+      + `<path class="crease" d="M${x - w / 2 + 3} ${top + len * 0.42}h${w - 6}M${x - w / 2 + 3} ${top + len * 0.72}h${w - 6}"/>`;
+    if (labels) text += `<text x="${X(x)}" y="${top - 5 - (scale > 1 && n % 2 ? 11 : 0)}" text-anchor="middle">${scale}</text>`;
+  });
+  if (thumb) {
+    shapes += '<g transform="rotate(-42 36 112)"><rect class="skin up" x="27" y="62" width="18" height="58" rx="9"/><rect class="nail" x="31" y="65" width="10" height="12" rx="5"/><path class="crease" d="M31 88h10"/></g>';
+    if (labels) text += `<text x="${X(4)}" y="60" text-anchor="middle">${5 * scale}</text>`;
+  }
+  return `<svg class="hand" viewBox="${left ? 14 : -6} -12 112 170" aria-hidden="true"><g${left ? ' transform="translate(120 0) scale(-1 1)"' : ''}>${shapes}</g>${text}</svg>`;
 }
-el.shapes.innerHTML = [0, 1, 2, 3].map((d) => `<button data-d="${d}" aria-label="${d}">${shapeIcon(d)}${d}<span class="fill"></span></button>`).join('');
-el.shapes.addEventListener('click', (e) => {
+
+// A number drawn on hands: right hand only below ten in one-hand lessons,
+// otherwise left (tens) and right (ones) side by side.
+function figure(n, two, labels = true) {
+  const tens = Math.floor(n / 10), ones = n % 10;
+  const hands = two || tens
+    ? `<span class="pair">${handSvg(tens, true, labels, 10)}${handSvg(ones, false, labels, 1)}</span>`
+    : handSvg(ones, false, labels, 1);
+  return `<span class="fig">${hands}<b>${n}</b></span>`;
+}
+
+el.live.addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (b && app.state === 'lesson') lessonDigit(Number(b.dataset.d));
+  if (!b || app.state !== 'lesson') return;
+  const step = Number(b.dataset.step);
+  const max = lesson.two ? 99 : 9;
+  lesson.manual = Math.max(0, Math.min(max, lesson.manual + step));
 });
 
 function renderHome() {
   const n = LESSONS.length, next = Math.min(progress.done, n - 1);
-  el.continueBtn.textContent = progress.done >= n ? 'Repeat the review lesson' : `${progress.done ? 'Continue with' : 'Start'} lesson ${next + 1}`;
+  el.continueBtn.textContent = progress.done >= n ? 'Repeat the last lesson' : `${progress.done ? 'Continue with' : 'Start'} lesson ${next + 1}`;
   el.continueBtn.dataset.idx = String(next);
   el.lessonList.innerHTML = LESSONS.map((l, i) => {
     const state = i < progress.done ? 'done' : i === progress.done ? 'next' : 'locked';
@@ -293,31 +327,19 @@ async function startLesson(idx) {
   audio.ensure(); audio.ctx.resume();           // inside the tap, so tones can play
   const cam = await ensureCamera();
   if (cam === null) { goHome(); return; }
-  Object.assign(lesson, { idx, steps: LESSONS[idx].steps(), i: 0 });
-  scene.twoFinger = true;
+  Object.assign(lesson, { idx, two: !!LESSONS[idx].two, steps: LESSONS[idx].steps(), i: 0, manual: 0 });
+  scene.twoFinger = false;
+  el.coach.classList.toggle('two', lesson.two);
   setState('lesson');
   beginStep();
 }
 
 function beginStep() {
-  Object.assign(lesson, { buffer: '', wrongs: 0, guide: false });
-  finger.since = performance.now();
+  const now = performance.now();
+  Object.assign(lesson, { guide: false, t0: now, since: now, moved: false, nagged: -1, lockUntil: now + 500, liveKey: '' });
   el.coachCard.className = '';
   el.coachHint.textContent = '';
   renderStep();
-}
-
-function renderDots(spec) {
-  if (spec === undefined || spec === null) { el.coachDots.innerHTML = ''; return; }
-  const [a, b] = Array.isArray(spec) ? spec : [spec, 0];
-  const dots = [];
-  for (let i = 0; i < a + b; i++) dots.push(`<i class="${i < a ? '' : 'b'}"></i>`);
-  let html = '';
-  for (let i = 0; i < dots.length; i += 4) {
-    const chunk = dots.slice(i, i + 4);
-    html += `<span class="grp ${chunk.length === 4 ? 'full' : 'loose'}">${chunk.join('')}</span>`;
-  }
-  el.coachDots.innerHTML = html;
 }
 
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -328,25 +350,31 @@ function renderStep() {
   el.coachBar.style.transform = `scaleX(${lesson.i / n})`;
   el.coach.classList.toggle('tell', !!s.tell);
   el.coachShow.textContent = s.show || '';
-  renderDots(s.dots);
+  el.coachAns.textContent = '';
   if (s.tell) {
     $('coachHead').textContent = s.head;
     el.coachText.textContent = s.text[0];
     let more = s.text.slice(1).map((t) => `<p>${esc(t)}</p>`).join('');
-    if (s.hands) more += `<div class="hands${s.hands.length === 1 ? ' one' : ''}">${[...s.hands].map((d) => `<span>${shapeIcon(Number(d), true)}<b>${d}</b></span>`).join('')}</div>`;
     if (s.rows) more += `<table>${s.rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
     $('coachMore').innerHTML = more;
-    el.coachAns.textContent = '';
+    el.coachFig.innerHTML = s.fig ? s.fig.map((v, k) => (k && s.show ? '<i class="arrow">→</i>' : '') + figure(v, lesson.two)).join('') : '';
+    el.coachFig.className = s.fig && s.fig.length === 1 ? 'solo' : '';
     $('coachBack').disabled = lesson.i === 0;
     $('coachNext').textContent = lesson.i + 1 >= n ? 'Finish' : lesson.steps[lesson.i + 1].tell ? 'Next' : 'Try it';
     el.coachCard.scrollTop = 0;
-    for (const b of el.shapes.children) { b.classList.remove('want', 'now'); b.lastElementChild.style.transform = 'scaleX(0)'; }
     return;
   }
   $('coachHead').textContent = '';
   $('coachMore').innerHTML = '';
   el.coachText.textContent = s.say;
-  renderLessonAnswer();
+  renderTarget();
+}
+
+// The picture of the answer: from the start on guided steps, later on the others.
+function renderTarget() {
+  const s = lesson.steps[lesson.i];
+  el.coachFig.className = 'solo';
+  el.coachFig.innerHTML = s.guide || lesson.guide ? figure(s.expect, lesson.two) : '';
 }
 
 function lessonNext() {
@@ -359,68 +387,107 @@ function lessonBack() {
   lesson.i--;
   beginStep();
 }
+// Switch between the back and the screen-side camera without leaving the lesson.
+$('coachCam').addEventListener('click', async () => {
+  settings.camera = settings.camera === 'user' ? 'environment' : 'user';
+  save('bd-settings', settings);
+  tracker.stopCamera();
+  try {
+    tracker.facing = settings.camera;
+    await tracker.startCamera(el.cam);
+    el.cam.classList.toggle('mirror', tracker.mirror);
+    el.cam.classList.add('on');
+    app.camOk = true;
+  } catch (err) {
+    app.camOk = false;
+    el.cam.classList.remove('on');
+  }
+  lesson.liveKey = '';
+});
 $('coachNext').addEventListener('click', lessonNext);
 $('coachBack').addEventListener('click', lessonBack);
 
-function renderLessonAnswer() {
+function lessonCorrect() {
   const s = lesson.steps[lesson.i];
-  const multi = s.expect.length > 1 || (s.show && s.show !== s.expect);
-  el.coachAns.textContent = multi ? `= ${lesson.buffer}${'_'.repeat(Math.max(0, s.expect.length - lesson.buffer.length))}` : '';
-  const want = s.guide || lesson.guide ? Number(s.expect[lesson.buffer.length]) : -1;
-  for (const b of el.shapes.children) b.classList.toggle('want', Number(b.dataset.d) === want);
+  tone(880, 0.16);
+  el.coachCard.className = 'good';
+  el.coachHint.textContent = '';
+  if (s.show !== String(s.expect)) el.coachAns.textContent = `= ${s.expect}`;
+  lesson.lockUntil = performance.now() + 1000;
+  const at = lesson.i;
+  setTimeout(() => {
+    if (app.state !== 'lesson' || lesson.i !== at) return;
+    if (++lesson.i >= lesson.steps.length) lessonComplete(); else beginStep();
+  }, 1000);
 }
 
-function lessonDigit(d) {
-  if (app.state !== 'lesson' || performance.now() < lesson.lockUntil) return;
-  const s = lesson.steps[lesson.i];
-  if (s.tell) return;
-  lesson.buffer += String(d);
-  renderLessonAnswer();
-  if (lesson.buffer.length < s.expect.length) { tone(520, 0.06, 0.08); return; }
-  if (lesson.buffer === s.expect) {
-    tone(880, 0.16);
-    el.coachCard.className = 'good';
-    el.coachHint.textContent = '';
-    el.coachAns.textContent = `= ${s.expect}`;
-    lesson.lockUntil = performance.now() + 900;
-    setTimeout(() => {
-      if (app.state !== 'lesson') return;
-      if (++lesson.i >= lesson.steps.length) lessonComplete(); else beginStep();
-    }, 900);
-  } else {
-    tone(180, 0.2);
-    lesson.wrongs++; lesson.buffer = '';
-    if (lesson.wrongs >= 2) lesson.guide = true;
-    el.coachCard.className = '';
-    void el.coachCard.offsetWidth;
-    el.coachCard.className = 'bad';
-    el.coachHint.textContent = lesson.guide ? `The answer is ${s.expect}. Make the highlighted shape.` : 'Not quite. Try again.';
-    lesson.lockUntil = performance.now() + 500;
-    renderLessonAnswer();
+// What the hands show right now, steadied over the last three detections.
+function lessonReading() {
+  if (!app.camOk) return lesson.manual;
+  if (tracker.fresh) {
+    const t = tracker.handNumber(!lesson.two);
+    const h = finger.hist;
+    h.push(t === null ? -1 : t);
+    if (h.length > 3) h.shift();
+    const v = h.length < 3 ? h[h.length - 1] : (h[0] === h[1] || h[0] === h[2] ? h[0] : h[1] === h[2] ? h[1] : h[2]);
+    finger.shown = v < 0 ? null : v;
   }
+  return finger.shown;
 }
 
+function renderLive(r, prog) {
+  const key = `${r}|${app.camOk}|${lesson.two}`;
+  if (key !== lesson.liveKey) {
+    lesson.liveKey = key;
+    const v = r === null ? 0 : r, tens = Math.floor(v / 10), ones = v % 10;
+    const steps = (d) => (app.camOk ? '' : `<span class="pm"><button data-step="${-d}" aria-label="less">−</button><button data-step="${d}" aria-label="more">+</button></span>`);
+    const hand = (val, left, name, d) => `<div class="lh${r === null ? ' off' : ''}">${handSvg(val, left)}<small>${name}</small>${steps(d)}</div>`;
+    el.live.innerHTML = `${lesson.two ? hand(tens, true, 'TENS', 10) : ''}<div class="num"><b>${r === null ? '–' : r}</b><small>${app.camOk ? 'CAMERA SEES' : 'TAP + AND −'}</small></div>${hand(ones, false, 'ONES', 1)}<i class="fill"></i>`;
+  }
+  el.live.lastElementChild.style.transform = `scaleX(${prog})`;
+}
+
+// A step is passed when the hands show the answer and hold still. Other
+// numbers are never marked wrong, because adding passes through them.
 function updateLesson(nowMs) {
-  if (lesson.steps[lesson.i].tell) { el.coachStatus.textContent = ''; return; }
-  const r = pollFinger(nowMs, true, nowMs >= lesson.lockUntil, LESSON_HOLD_MS);
-  for (const b of el.shapes.children) {
-    const on = r.count !== null && Number(b.dataset.d) === r.count;
-    b.classList.toggle('now', on);
-    b.lastElementChild.style.transform = `scaleX(${on ? r.progress : 0})`;
+  const s = lesson.steps[lesson.i];
+  const r = lessonReading();
+  if (s.tell) { renderLive(r, 0); el.coachStatus.textContent = ''; return; }
+  if (r !== lesson.shown) {
+    if (lesson.shown !== null || nowMs - lesson.t0 > 600) lesson.moved = true;
+    lesson.shown = r; lesson.since = nowMs;
   }
+  let prog = 0;
+  if (nowMs >= lesson.lockUntil && r !== null) {
+    const held = nowMs - Math.max(lesson.since, lesson.lockUntil);
+    if (r === s.expect) {
+      // Hands still showing the last answer must hold longer, so nothing passes by accident.
+      const need = lesson.moved ? LESSON_HOLD_MS : LESSON_HOLD_MS * 3;
+      prog = Math.min(1, held / need);
+      if (prog >= 1) { renderLive(r, 1); lessonCorrect(); return; }
+    } else if (held > LESSON_WRONG_MS && lesson.nagged !== r && el.coachCard.className !== 'good') {
+      lesson.nagged = r;
+      el.coachHint.textContent = `Your hands show ${r}. That is not it yet, keep going.`;
+    }
+    if (!lesson.guide && !s.guide && nowMs - lesson.t0 > LESSON_GUIDE_MS) {
+      lesson.guide = true;
+      renderTarget();
+      el.coachHint.textContent = `The answer is ${s.expect}. Make your hands look like the picture.`;
+    }
+  }
+  renderLive(r, prog);
   el.coachStatus.textContent = app.camOk
-    ? (r.count === null ? 'SHOW YOUR HAND TO THE CAMERA' : 'HOLD A SHAPE STILL TO ENTER IT')
-    : 'NO CAMERA · TAP A SHAPE';
-  if (r.hit !== null) lessonDigit(r.hit);
+    ? (r === null ? 'SHOW YOUR HAND TO THE CAMERA' : 'HOLD THE ANSWER STILL')
+    : 'NO CAMERA · USE THE BUTTONS';
 }
 
 function lessonComplete() {
-  if (lesson.idx + 1 > progress.done) { progress.done = lesson.idx + 1; save('bd-progress', progress); }
+  if (lesson.idx + 1 > progress.done) { progress.done = lesson.idx + 1; save('bd-progress2', progress); }
   tone(660, 0.15); setTimeout(() => tone(990, 0.25), 150);
   const last = lesson.idx + 1 >= LESSONS.length;
   $('doneTitle').textContent = `Lesson ${lesson.idx + 1} complete`;
   $('doneText').textContent = last
-    ? 'That is the whole method. Rhythm practice adds music and a time limit.'
+    ? 'That is the whole method. Keep using it for everyday sums. Rhythm practice adds music and a time limit.'
     : `Next: ${LESSONS[lesson.idx + 1].title}. Repeat this lesson first if it still felt slow.`;
   $('doneNext').textContent = last ? 'Rhythm practice' : `Start lesson ${lesson.idx + 2}`;
   setState('done', 'done');
@@ -567,11 +634,13 @@ function renderAnswer() {
 }
 
 function spawn(now) {
-  const p = nextProblem(settings.tier, base());
+  let p = nextProblem(settings.tier, base());
+  // Two hands show 0 to 99.
+  while (settings.mode === 'fingers' && p.base === 10 && p.answer > 99) p = nextProblem(settings.tier, base());
   const period = audio.period;
   let beats = TIERS[settings.tier].windowBeats;
   while (beats * period < (base() === 4 ? MIN_WINDOW_BASE4_S : MIN_WINDOW_S)[settings.tier]) beats += 2;
-  game.cur = Object.assign(p, { t0: now, deadline: now + beats * period, direct: settings.tier === 1 && p.base === 10 });
+  game.cur = Object.assign(p, { t0: now, deadline: now + beats * period, direct: p.base === 10 });
   game.buffer = '';
   finger.since = performance.now();
   el.equation.className = p.text.length > 9 ? 'long pop' : 'pop';
@@ -638,7 +707,8 @@ function miss(now) {
 function enterCount(n) {
   const c = game.cur;
   if (!c) return;
-  if (c.direct) { submit(n); return; }
+  // Hand numbers pass through other values while fingers move, so only the answer counts.
+  if (c.direct) { if (n === c.answer) submit(n); return; }
   if (n >= c.base) { flash('ONE DIGIT AT A TIME', 'warn'); return; }
   game.buffer += String(n);
   renderAnswer();
@@ -766,7 +836,8 @@ el.gl.addEventListener('pointerdown', (e) => {
 // Keyboard fallback for desktop: type the answer.
 window.addEventListener('keydown', (e) => {
   if (app.state === 'lesson') {
-    if (/^[0-3]$/.test(e.key)) lessonDigit(Number(e.key));
+    if (/^[0-9]$/.test(e.key)) lesson.manual = (lesson.manual * 10 + Number(e.key)) % (lesson.two ? 100 : 10);
+    else if (e.key === 'Backspace') lesson.manual = 0;
     else if (e.key === 'Enter' || e.key === 'ArrowRight') lessonNext();
     else if (e.key === 'ArrowLeft') lessonBack();
     return;
@@ -791,6 +862,11 @@ if ('serviceWorker' in navigator) {
     if (m.type === 'precache-progress') offlineStatus(`Saving for offline ${m.done}/${m.total}`);
     if (m.type === 'offline-ready') offlineStatus('Offline ready', true);
   });
+  // When a newer version has finished installing, load it as soon as the home screen is showing.
+  const hadWorker = !!navigator.serviceWorker.controller;
+  let reloadWanted = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) reloadWanted = true; });
+  setInterval(() => { if (reloadWanted && (app.state === 'home' || app.state === 'setup')) { reloadWanted = false; location.reload(); } }, 1000);
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     if (reg.active) reg.active.postMessage('status');
   }).catch(() => offlineStatus('Offline cache failed to install'));

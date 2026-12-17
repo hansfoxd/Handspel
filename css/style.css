@@ -221,28 +221,6 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
 #coachAns { color: var(--accent); margin-left: .25em; letter-spacing: .06em; }
 #coachCard.good #coachAns { color: var(--good); }
 #coachHint { margin: 4px 0 0; min-height: 1.3em; font-size: .9rem; color: var(--warn); }
-#coachDots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
-#coachDots:empty { display: none; }
-#coachDots .grp { display: grid; grid-template-columns: repeat(2, 12px); gap: 4px; padding: 5px; border-radius: 8px; }
-#coachDots .grp.full { outline: 1px solid var(--dim); }
-#coachDots .grp.loose { grid-template-columns: repeat(3, 12px); }
-#coachDots i { width: 12px; height: 12px; border-radius: 50%; background: #fff; }
-#coachDots i.b { background: var(--accent); }
-
-#shapes {
-  position: absolute; left: 50%; bottom: calc(34px + var(--sab)); transform: translateX(-50%);
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-  width: calc(100% - 28px - var(--sal) - var(--sar)); max-width: 460px; pointer-events: auto;
-}
-#shapes button {
-  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 4px 10px; border-radius: 14px; border: 2px solid var(--line); background: rgba(0,0,0,.72);
-  color: var(--fg); font: inherit; font-weight: 800; font-size: 1.3rem;
-}
-#shapes svg { width: 100%; max-width: 76px; height: auto; }
-#shapes button.want { border-color: var(--warn); }
-#shapes button.now { border-color: var(--accent); }
-#shapes button .fill { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 #coachStatus {
   position: absolute; left: 0; right: 0; bottom: calc(10px + var(--sab)); text-align: center;
   color: var(--dim); font-size: .72rem; letter-spacing: .06em;
@@ -251,7 +229,6 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
 @media (orientation: landscape) and (max-height: 520px) {
   #coachCard { top: calc(10px + var(--sat)); left: calc(14px + var(--sal)); transform: none; width: 52%; padding: 10px 14px; }
   .coach-top { left: auto; gap: 14px; }
-  #shapes { left: auto; right: calc(14px + var(--sar)); transform: none; width: 40%; bottom: calc(30px + var(--sab)); }
   #coachStatus { text-align: right; right: calc(14px + var(--sar)); }
   .overlay { justify-content: flex-start; }
   .check-card { max-width: 46%; }
@@ -272,17 +249,13 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
   max-height: calc(100% - 232px - var(--sat) - var(--sab)); overflow-y: auto;
 }
 #coach.tell #coachText, #coachMore p { margin: 0 0 10px; font-size: 1.08rem; line-height: 1.45; }
-#coach.tell #coachBig, #coach.tell #coachDots { text-align: center; margin: 4px 0 10px; }
+#coach.tell #coachBig { text-align: center; margin: 4px 0 6px; }
 #coach.tell #coachBig { font-size: clamp(1.9rem, 9vmin, 3.2rem); }
 #coach.tell #coachHint { display: none; }
-#coach.tell #shapes { pointer-events: none; }
+
 #coach.tell #coachNav { display: flex; gap: 10px; margin-top: 8px; }
 #coach.tell #coachNav .btn { flex: 1; margin: 0; }
 #coachNext { flex: 2 !important; }
-#coachMore .hands { display: flex; justify-content: center; gap: 14px; margin: 6px 0 12px; }
-#coachMore .hands span { display: flex; flex-direction: column; align-items: center; font-size: 1.5rem; }
-#coachMore .hands svg { width: 84px; height: auto; }
-#coachMore .hands.one svg { width: 150px; }
 #coachMore table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 #coachMore td { padding: 7px 4px; border-top: 1px solid var(--line); }
 #coachMore td:last-child { text-align: right; font-weight: 800; color: var(--accent); }
@@ -291,8 +264,62 @@ dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric:
 }
 
 /* Whole-hand pictures */
-.hand .palm { fill: #4a5366; }
-.hand line { stroke-linecap: round; stroke-width: 11; }
-.hand .fold { stroke: #6f7b94; }
-.hand .out { stroke: var(--accent); stroke-width: 12; }
-.hand text { fill: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.hand .skin { fill: #e3ae87; stroke: #6b4027; stroke-width: 1.6; stroke-linejoin: round; }
+.hand .skin.fold { fill: #c08a66; }
+.hand .skin.up { stroke: var(--accent); stroke-width: 3; }
+.hand .nail { fill: #f7ddcd; }
+.hand .crease { fill: none; stroke: #6b4027; stroke-width: 1.2; stroke-linecap: round; opacity: .55; }
+.hand text { fill: var(--accent); font-size: 14px; font-weight: 800; letter-spacing: 0; text-transform: none; }
+
+/* Numbers drawn on hands */
+#coachFig { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; margin: 6px 0 8px; }
+#coachFig:empty { display: none; }
+.fig { display: inline-flex; flex-direction: column; align-items: center; }
+.fig b { font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
+.fig svg { width: min(92px, 19.5vw); height: auto; }
+.fig .pair { display: flex; gap: 0; }
+.fig .pair svg { width: min(78px, 17vw); }
+#coachFig.solo .fig svg { width: min(150px, 38vw); }
+#coachFig.solo .fig .pair svg { width: min(120px, 32vw); }
+.fig b { margin-top: -4px; }
+#coachFig .arrow { font-style: normal; font-size: 1.6rem; color: var(--dim); }
+#coach:not(.tell) #coachFig.solo .fig svg { width: min(120px, 30vw); }
+#coach:not(.tell) #coachFig.solo .fig .pair svg { width: min(104px, 27vw); }
+
+/* What the camera reads, at the bottom of every lesson step */
+#live {
+  position: absolute; left: 50%; bottom: calc(30px + var(--sab)); transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 14px; overflow: hidden;
+  width: calc(100% - 28px - var(--sal) - var(--sar)); max-width: 460px; padding: 8px 12px 12px;
+  border-radius: 16px; border: 1px solid var(--line); background: rgba(0,0,0,.8); pointer-events: auto;
+}
+#live .lh { display: flex; flex-direction: column; align-items: center; }
+#live .lh.off svg { opacity: .3; }
+#live svg { width: 84px; height: auto; }
+#live small { font-size: .66rem; letter-spacing: .1em; color: var(--dim); }
+#live .num { display: flex; flex-direction: column; align-items: center; min-width: 96px; }
+#live .num b { font-size: 3rem; font-weight: 800; line-height: 1; }
+#live .pm { display: flex; gap: 6px; margin-top: 4px; }
+#live .pm button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #151a22; color: #fff; font: inherit; font-size: 1.4rem; font-weight: 700; }
+#live .fill { position: absolute; left: 0; bottom: 0; height: 6px; width: 100%; background: var(--good); transform-origin: left; transform: scaleX(0); }
+#split { display: none; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px dashed rgba(255,255,255,.35); }
+#coach.two:not(.tell) #split { display: block; }
+@media (orientation: landscape) and (max-height: 520px) {
+  #live { left: auto; right: calc(14px + var(--sar)); transform: none; width: 42%; bottom: calc(28px + var(--sab)); }
+  .fig svg, #coachFig.solo .fig svg, #coach:not(.tell) #coachFig.solo .fig svg { width: 64px; }
+  .fig .pair svg, #coachFig.solo .fig .pair svg, #coach:not(.tell) #coachFig.solo .fig .pair svg { width: 56px; }
+  #live svg { width: 60px; }
+}
+
+.coach-btns { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.pill-btn { padding: 9px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.7); color: #fff; font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+/* On explaining pages the camera strip is compact so it never covers the page. */
+#coach.tell #live { padding: 4px 12px 8px; bottom: calc(10px + var(--sab)); }
+#coach.tell #live .pm { display: none; }
+#coach.tell #live svg { width: 52px; }
+#coach.tell #live .num b { font-size: 2.2rem; }
+#coach.tell #coachCard { max-height: calc(100% - 190px - var(--sat) - var(--sab)); }
+@media (orientation: landscape) and (max-height: 520px) {
+  #coach.tell #coachCard { max-height: calc(100% - 20px - var(--sat) - var(--sab)); }
+  #coach.tell #live { bottom: calc(28px + var(--sab)); }
+}

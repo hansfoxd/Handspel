@@ -44,18 +44,19 @@
   <div id="coachBar"><i></i></div>
   <div class="coach-top">
     <span id="coachStep"></span>
-    <button id="coachExit" class="icon-btn" aria-label="Leave lesson">×</button>
+    <span class="coach-btns"><button id="coachCam" class="pill-btn">Flip camera</button><button id="coachExit" class="icon-btn" aria-label="Leave lesson">×</button></span>
   </div>
   <div id="coachCard">
     <h3 id="coachHead"></h3>
     <p id="coachText" aria-live="polite"></p>
     <div id="coachMore"></div>
     <div id="coachBig"><span id="coachShow"></span><span id="coachAns"></span></div>
-    <div id="coachDots"></div>
+    <div id="coachFig"></div>
     <p id="coachHint"></p>
     <div id="coachNav" class="row"><button id="coachBack" class="btn ghost">Back</button><button id="coachNext" class="btn primary">Next</button></div>
   </div>
-  <div id="shapes"></div>
+  <div id="split"></div>
+  <div id="live"></div>
   <div id="coachStatus"></div>
 </div>
 
@@ -78,7 +79,7 @@
 <main id="home" class="panel">
   <div class="sheet">
     <h1>Beat Digits</h1>
-    <p class="lede">Learn to calculate with two fingers, one small step at a time.</p>
+    <p class="lede">Learn to calculate on your hands, one small step at a time.</p>
     <button id="continueBtn" class="btn primary"></button>
     <ol id="lessonList" class="lessons"></ol>
     <button id="practiceBtn" class="btn">Rhythm practice with music</button>
@@ -94,8 +95,8 @@
     <div class="field">
       <label>Number system</label>
       <div class="seg" data-setting="base">
+        <button data-v="decimal">Hand numbers (0–99)</button>
         <button data-v="base4">Two fingers (base 4)</button>
-        <button data-v="decimal">Ten fingers (decimal)</button>
       </div>
     </div>
 
